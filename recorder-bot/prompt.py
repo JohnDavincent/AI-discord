@@ -317,9 +317,11 @@ For "expense":
 - "belanja"      (baju, sepatu, elektronik, perabot)
 - "tagihan"      (listrik, air, internet, pulsa, token listrik)
 - "kos"          (sewa kos, kontrakan, iuran)
-- "hiburan"      (nonton, game, langganan streaming)
+- "hiburan"      (nonton, game)
+- "subscription" (Netflix, Spotify, ChatGPT, iCloud, langganan rutin)
 - "kesehatan"    (obat-obatan, dokter, vitamin)
 - "pendidikan"   (buku, kursus, SPP)
+- "investment"   (investasi, reksadana, saham, transfer ke akun investasi)
 - "lainnya"      (tidak cocok dengan mana pun di atas)
 
 For "income":

@@ -6,7 +6,7 @@ VALID_TYPES = {"income", "expense"}
 
 VALID_CATEGORIES = {
     "makanan", "minuman", "transport", "belanja", "tagihan", "kos",
-    "hiburan", "kesehatan", "pendidikan",
+    "hiburan", "kesehatan", "pendidikan", "investment", "subscription",
     "gaji", "bonus", "freelance", "penjualan", "lainnya",
 }
 

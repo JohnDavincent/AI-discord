@@ -58,17 +58,29 @@ class UnknownFormat(Exception):
 def _normalize(text: str) -> str:
     """Rapikan hasil konversi HTML.
 
-    Kalau tabel HTML dipecah per sel, nilainya bisa jatuh ke baris sendiri
-    (' : Successful'). Baris seperti itu disambung ke baris sebelumnya.
+    Kalau tabel HTML dipecah per sel, label, ':', dan nilainya bisa terpisah
+    jadi 3 baris ('Status' / ':' / 'Successful') atau 2 baris ('Status' / ': Successful').
+    Semuanya disambung kembali jadi 'Label : Nilai'.
     """
     text = text.replace("\xa0", " ")
+    baris_list = [b.strip() for b in text.splitlines()]
     keluar: list[str] = []
-    for baris in text.splitlines():
-        baris = baris.rstrip()
-        if baris.lstrip().startswith(":") and keluar:
-            keluar[-1] = f"{keluar[-1].rstrip()} {baris.lstrip()}"
-        else:
+    i = 0
+    while i < len(baris_list):
+        baris = baris_list[i]
+        if baris == ":" and keluar:
+            # 3 baris: Label \n : \n Nilai
+            nilai = ""
+            if i + 1 < len(baris_list):
+                nilai = baris_list[i + 1]
+                i += 1
+            keluar[-1] = f"{keluar[-1]} : {nilai}".strip()
+        elif baris.startswith(":") and keluar:
+            # 2 baris: Label \n : Nilai
+            keluar[-1] = f"{keluar[-1]} {baris}".strip()
+        elif baris:
             keluar.append(baris)
+        i += 1
     return "\n".join(keluar)
 
 
@@ -163,9 +175,16 @@ def _kind(f: dict, text: str) -> str:
 
 # Nama lawan transaksi bisa muncul dengan banyak label berbeda tergantung
 # jenis transaksinya (transfer, QRIS, pembayaran tagihan, top up).
-_NAMA_FIELD = ("beneficiary name", "merchant name", "merchant", "payee name",
-               "biller name", "product name", "sender name", "remitter name")
+_NAMA_FIELD = (
+    "beneficiary name", "payment to", "merchant name", "merchant",
+    "payee name", "biller name", "product name", "sender name", "remitter name",
+)
 _BANK_FIELD = ("beneficiary bank", "sender bank", "merchant location", "biller")
+_AMOUNT_FIELD = (
+    "amount", "transfer amount", "total payment", "transaction amount",
+    "total amount", "nominal", "jumlah", "total",
+)
+_FEE_FIELD = ("fee", "admin fee", "transfer fee", "biaya", "biaya admin")
 
 
 def _counterparty(f: dict, sendiri: bool) -> str:
@@ -189,7 +208,8 @@ def parse(email) -> list[BankTx]:
     text = getattr(email, "text", "") or ""
     f = fields(text)
 
-    nominal = to_decimal(f.get("amount") or f.get("nominal") or "")
+    nominal_raw = next((f[k] for k in _AMOUNT_FIELD if f.get(k)), "")
+    nominal = to_decimal(nominal_raw)
     if nominal is None or nominal <= 0:
         return []                                  # bukan email transaksi
 
@@ -227,7 +247,8 @@ def parse(email) -> list[BankTx]:
 
     # Biaya admin dicatat terpisah supaya total yang keluar dari rekening tetap
     # utuh, tanpa mengotori nominal transaksi aslinya.
-    biaya = to_decimal(f.get("fee") or f.get("biaya") or "")
+    biaya_raw = next((f[k] for k in _FEE_FIELD if f.get(k)), "")
+    biaya = to_decimal(biaya_raw)
     if biaya and biaya > 0:
         hasil.append(BankTx(
             gmail_id=f"{email.id}:fee",            # source_ref harus unik

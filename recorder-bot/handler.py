@@ -22,7 +22,7 @@ __all__ = ["Draft", "analyze", "regenerate", "commit", "ParseFailed"]
 @dataclass
 class Draft:
     """Hasil tafsiran AI yang BELUM masuk database."""
-    text: str                       # pesan asli user, dipakai jadi raw_message
+    text: str                       # pesan asli user, konteks untuk 'catat ulang'
     created_at: Any
     reply: str                      # kalimat dari AI
     transactions: list = field(default_factory=list)
@@ -121,6 +121,6 @@ async def commit(draft: Draft) -> list:
     """Tombol 'Oke': baru di sini transaksi masuk database."""
     if draft.saved:
         return []
-    ids = await save_transactions(draft.transactions, draft.text, draft.created_at)
+    ids = await save_transactions(draft.transactions, draft.created_at, source="discord")
     draft.saved = True
     return ids

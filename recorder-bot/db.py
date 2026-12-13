@@ -5,16 +5,30 @@ from datetime import datetime,timezone
 
 _pool: asyncpg.Pool | None = None
 
-def _dsn() -> str:
-    return (
-        f"postgresql://{os.getenv('PGUSER')}:{os.getenv('PGPASSWORD')}"
-        f"@{os.getenv('PGHOST')}:{os.getenv('PGPORT')}/{os.getenv('PGDATABASE')}"
-    )
+def _pool_kwargs() -> dict:
+    port = int(os.getenv("PGPORT") or "5432")
+    sslmode = (os.getenv("PGSSLMODE") or "").strip().lower()
+    kwargs: dict = {
+        "host": os.getenv("PGHOST"),
+        "port": port,
+        "user": os.getenv("PGUSER"),
+        "password": os.getenv("PGPASSWORD"),
+        "database": os.getenv("PGDATABASE"),
+        "min_size": 1,
+        "max_size": 5,
+    }
+    if sslmode in ("require", "verify-ca", "verify-full"):
+        kwargs["ssl"] = "require"
+    # Supabase Transaction Pooler (port 6543) tidak mendukung prepared statement.
+    if port == 6543:
+        kwargs["statement_cache_size"] = 0
+    return kwargs
+
 
 async def connect() -> asyncpg.Pool:
     global _pool
     if _pool is None:
-        _pool = await asyncpg.create_pool(_dsn(), min_size=1, max_size=5)
+        _pool = await asyncpg.create_pool(**_pool_kwargs())
     return _pool
 
 async def close() -> None:

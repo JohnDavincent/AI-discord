@@ -33,7 +33,7 @@ async def calculate_money(shape, period, tx_type="semua", category=None, keyword
 
     if keyword:
         params.append(f"%{keyword}%")
-        where.append(f"(title ILIKE ${len(params)} OR raw_message ILIKE ${len(params)})")
+        where.append(f"(title ILIKE ${len(params)} OR description ILIKE ${len(params)})")
 
     clausa = " AND ".join(where)
 

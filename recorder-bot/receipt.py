@@ -72,3 +72,73 @@ def build_embed(draft, state: str = "draft") -> discord.Embed:
         embed.set_footer(text="Tidak jadi disimpan · kirim ulang pesannya kalau masih perlu")
 
     return embed
+
+
+TX_STYLE = {
+    "saved":   ("📩 Transaksi Gmail Tersimpan", discord.Color.green()),
+    "edited":  ("✏️ Transaksi Diperbarui",      discord.Color.blurple()),
+    "deleted": ("🗑️ Transaksi Dihapus",         discord.Color.light_grey()),
+}
+
+
+def build_saved_tx_embed(tx: dict, state: str = "saved") -> discord.Embed:
+    """Embed untuk satu transaksi yang sudah otomatis masuk DB (bisa di-edit/hapus)."""
+    judul, warna = TX_STYLE[state]
+    income = tx["transaction_type"] == "income"
+    nominal = ("+" if income else "-") + rupiah(tx["value"])
+
+    embed = discord.Embed(title=judul, color=warna)
+    embed.add_field(name="Judul", value=tx["title"], inline=True)
+    embed.add_field(name="Nominal", value=f"`{nominal}`", inline=True)
+    embed.add_field(name="Tipe", value=tx["transaction_type"], inline=True)
+    embed.add_field(name="Kategori", value=tx.get("category") or "-", inline=True)
+
+    waktu = tx.get("created_time")
+    if waktu:
+        embed.add_field(name="Waktu", value=waktu.strftime("%d %b %Y %H:%M"), inline=True)
+
+    if tx.get("counterparty"):
+        embed.add_field(name="Penerima / Lawan", value=tx["counterparty"][:120], inline=True)
+
+    if tx.get("description"):
+        embed.add_field(name="Catatan", value=tx["description"][:256], inline=False)
+
+    rec = tx.get("recommendation")
+    if rec and state != "deleted":
+        if rec["mode"] == "consistent":
+            embed.add_field(
+                name="💡 Rekomendasi",
+                value=(
+                    f"Riwayat sebelumnya ({rec['count']}/{rec['total']}x): "
+                    f"**{rec['title']}** (`{rec['category']}`)\n"
+                    f"Klik **⚡ Pakai Rekomendasi** untuk langsung menerapkan."
+                ),
+                inline=False,
+            )
+        elif rec["mode"] == "varied":
+            cats = ", ".join(f"`{c}`" for c in rec["categories"][:6])
+            embed.add_field(
+                name="💡 Riwayat Penerima",
+                value=(
+                    f"Transfer ke **{tx.get('counterparty', 'orang ini')}** sebelumnya "
+                    f"punya kategori berbeda ({cats}).\n"
+                    f"Klik **✏️ Edit** atau **🔀 Split** untuk isi rincian belanjanya."
+                ),
+                inline=False,
+            )
+
+    if tx.get("self_transfer") and state != "deleted":
+        embed.add_field(
+            name="Info",
+            value="⚠️ Terdeteksi transfer ke rekening sendiri — klik **Hapus** jika tidak perlu dicatat.",
+            inline=False,
+        )
+
+    if state == "deleted":
+        embed.set_footer(text="Sudah dihapus dari database")
+    else:
+        embed.set_footer(
+            text=f"source: {tx.get('source', 'gmail')} · Edit / Split / Skip / Hapus"
+        )
+
+    return embed
